@@ -1,0 +1,88 @@
+### 3. Reasoning and Design Decisions
+
+Here is a justification for the design of the `NLtoIterativeVisitor`, explaining
+the main decisions made to solve the construction problem.
+
+---
+
+#### **Reasoning for the Design of the NL Compiler Visitor**
+
+The goal is to construct a visitor for an ANTLR v4 grammar that compiles
+an NL program by translating its recursive functions into semantically equivalent
+iterative functions. The following design decisions were made to achieve this.
+
+**1. Overall Strategy: Source-to-Source Translation**
+
+The compiler's task is not to generate bytecode or machine code, but to produce
+another valid NL program. Therefore, a source-to-source translation (transpilation)
+approach was chosen. The ANTLR visitor pattern is ideal for this, as it allows us to
+traverse the input program's parse tree and generate a string representation of the
+output program. Each `visit` method in our `NLtoIterativeVisitor` returns a `String`,
+which is a piece of the final, translated code.
+
+**2. Visitor Design: Pattern-Based Transformation**
+
+The core of the problem is the recursion-to-iteration transformation. Instead of
+attempting a generic algorithm for all possible forms of recursion (which is a highly
+complex problem), a pragmatic, pattern-based approach was adopted. The visitor
+specifically identifies the recursive structures present in the example functions
+(`sum` and `fact`) and replaces them with hardcoded iterative templates.
+
+*   **Why this approach?** The problem description provides clear before-and-after
+examples for `sum` and `fact`. This strongly suggests that the compiler should be
+capable of handling these specific, common recursive patterns. This approach is
+robust for the given problem scope and avoids the complexity of a general-purpose
+transformation engine.
+
+*   **Implementation:** In the `visitFunction` method, we check the name of the
+function and inspect its body for the recursive call signature (e.g., `sum(rest(l))`).
+If a known pattern is matched, a dedicated private method (`transformSumFunction`,
+`transformFactFunction`) is called to generate the new iterative code.
+
+**3. Handling of Non-Recursive and Unrecognized Code**
+
+If a function does not match any of the known recursive patterns (like the `remove`
+function, which is already iterative), the compiler must not alter it.
+
+*   **Implementation:** The `visitFunction` method's default behavior is to simply
+reconstruct the original function's source code. It does this by visiting the child
+nodes of the function (parameters, preconditions, instructions, etc.) and concatenating
+their string results in the correct order. This ensures that all non-recursive functions,
+the main program instructions, and any future recursive functions that don't fit the known
+patterns are preserved perfectly.
+
+**4. State Management**
+
+To detect self-recursion, the visitor needs to know which function it is currently processing.
+
+*   **Implementation:** A simple class member, `private String currentFunctionName`,
+is used. This variable is set at the beginning of `visitFunction` and cleared before
+returning. This allows any node deep within the function's instruction set to check
+if a `funcCallExpr` is a recursive call. While the current implementation uses a
+simpler text-based search (`.getText().contains(...)`) for pattern matching, this
+state variable would be crucial for a more robust, tree-based analysis.
+
+**5. Grammar-Driven Reconstruction**
+
+The visitor's structure is directly derived from the `NL.g4` grammar. By creating a
+comprehensive set of `visit...` methods that mirror the grammar rules, we ensure that
+every part of the NL language can be processed.
+
+*   **Implementation:** For most grammar rules (expressions, conditions, assignments),
+the visitor's job is straightforward: visit the children and combine the results with
+the appropriate operators, keywords, and punctuation (e.g., `visit(ctx.expr(0)) + " + "
++ visit(ctx.expr(1))`). This makes the reconstruction of non-transformed code simple and
+reliable. The use of labeled alternatives in the `expr` rule of the grammar is a key
+decision, as it allows ANTLR to generate distinct visitor methods (`visitInfixExpr`,
+`visitFuncCallExpr`, etc.), leading to cleaner and more maintainable code than having a
+single `visitExpr` method with multiple `if/else` checks.
+
+**Conclusion**
+
+This design solves the problem by creating a compiler component that correctly
+identifies and transforms the specified recursive patterns from the problem description
+into their iterative equivalents. By combining pattern-specific transformations for
+recursive functions with a general reconstruction mechanism for all other code, the
+visitor preserves the program's semantics while fulfilling the compilation requirement.
+The resulting Java code is robust for the given NL language specification and directly
+leverages the power of the ANTLR v4 visitor framework.

@@ -1,0 +1,217 @@
+The NL Programming Language
+---------------------------
+NL is a sequential programming language with the capability of defining
+functions. An example of NL program is the following:
+
+fun sum(input: l  output: r):
+{ pre: }
+   if (size(l)==0):
+      r = 0;
+   else:
+      acc = sum(rest(l));
+      r = l[1] + acc;
+   endif
+   return r;
+{ post: r is the sum of all elements in l }
+endfun
+
+fun fact(input: n,i,k output: r):
+{ pre: n >= 0 and 0<=i<=n and k is the factorial of i}
+   if (n == i):
+      r = k;
+   else:
+      i = i + 1;
+      k = k * i;
+      r = fact(n,i,k);
+   endif
+   return r;
+{ post: r is the factorial of n  }
+endfun
+
+fun remove(input: m,l  output: r):
+{ pre: m is an element of l }
+   i = 1;
+   r = [];
+   j = 0;
+   while (not i == j):
+   { inv: r is a prefix of l of size i - 1 and r does not contain m }
+      if (not m == l[i]):
+         r = append(r,[l[i]]);
+      else:
+         j = i;
+      endif
+      i = i + 1;
+   endwhile
+   { ass: r is a prefix of l of size j-1 and l[j] == m}
+   while (i < n or i == n):
+   { inv: r is a prefix of l of size j-1 and r[i] == l[i] for i in [j+1,i] }
+      r = append(r,[l[i]]);
+      i = i + 1;
+   endwhile
+   return r;
+   { post: r results from removing the first occurrence of m in l }
+endfun
+
+ls = [5,1,2,5,4,3];
+rs = remove(2,ls);
+fs = fact(sum(ls));
+
+The NL program consists of a set of function declarations and a sequence of
+instructions. The NL function is described (1) in declarative terms by using
+textual restrictions for describing valid function states and (2) in operational
+terms by using sequential code.
+
+We can distinguish 4 types of textual restrictions: precondition (pre),
+postcondition (post), invariant (inv) and assertion (ass).
+
+The precondition is a restriction for describing all valid states the function
+code can assume before executing its first instruction.
+The postcondition is a restriction for describing all valid states the function code
+must satisfy after executing its last instruction.
+The invariant is a restriction for describing all valid states the function code
+must satisfy both at the beginning and at the end of an iteration.
+The assertion is a restriction for describing all valid states reached after
+executing an intermediate instruction in the function code.
+
+A function is said to be consistent if and only if its postcodition is always satisfied
+by the function code, assuming its precodition. All functions in an NL program are
+assumed to be consistent.
+
+The following grammar is provided to clarify the NL language syntax:
+
+program: functions instructions EOF;
+functions: function (functions)? ;
+function: FUN IDENT OPENP (parameters)? CLOSEDP COLON
+             precondition
+             instructions
+             postcondition
+          ENDFUN;
+precondition: OPENBRACE TEXTPRE ;
+postcondition: OPENBRACE TEXTPOST ;
+parameters: input_parameters output_parameters ;
+input_parameters: INPUT COLON (params)? ;
+output_parameters: OUTPUT COLON (params)? ;
+params: parameter (COMMA params)? ;
+parameter: IDENT ;
+instructions: instruction (assertion)? (instructions)? ;
+assertion: OPENBRACE TEXTASS ;
+instruction: assignment | selection | iteration | ret ;
+assignment: IDENT ASSIG expr SEMI ;
+selection: IF OPENP condition CLOSEDP COLON instructions
+           (ELSE COLON instructions)?
+           ENDIF ;
+invariant: OPENBRACE TEXTINV ;
+iteration: WHILE OPENP condition CLOSEDP COLON
+              invariant
+              instructions
+           ENDWHILE ;
+ret: RETURN IDENT SEMI;
+condition: NOT condition
+         | condition (AND|OR) condition
+         | OPENP condition CLOSEDP
+         | predicate
+         ;
+predicate: expr (GREATER|LESS|EQUAL) expr ;
+exprs : expr (COMMA exprs)? ;
+expr: NUMBER                                     # numberExpr
+    | IDENT OPENP exprs CLOSEDP                  # funcCallExpr
+    | IDENT OPENB expr CLOSEDB                   # elementExpr
+    | SIZE OPENP expr CLOSEDP                    # sizeExpr
+    | expr (PLUS|MINUS|TIMES) expr               # infixExpr
+    | REST OPENP expr CLOSEDP                    # restExpr
+    | APPEND OPENP expr COMMA expr CLOSEDP       # appendExpr
+    | OPENB (exprs)? CLOSEDB                     # listExpr
+    | OPENP expr CLOSEDP                         # parenExpr
+    | IDENT                                      # idExpr
+    ;
+
+From a semantic point of view, NL has two data types: integer and list of integers.
+Constants of type integer are expressed in the usual way (i.e. 1, -4)
+Constants of type lists can be expressed by enumerating their elements (e.g., [1,1,3,2,5]).
+The elements of the list are indexed between 1 and its size.
+Operations on integers are: addition (i.e. +), subtraction (i.e. -), and
+multiplication (i.e. *), and operations on lists are: i-th element in a list (e.g. l[i]),
+number of elements in a list (size), list without its first element (rest),
+and juxtaposing two lists (append).
+
+The declaration of the variable in NL is implicit and it is done when assigning an
+expression to a variable. Furthermore, the variable in NL is polymorphic: it can be
+associated with different types at different points in the program.
+The NL function does not use external variables (only parameters and local variables).
+NL passes parameters by value (not by reference).
+The instructions in NL are: (1) assignment, (2) selection, (3) iteration and (3) return.
+The assignment instruction associates the value of the expression with the
+assigned variable.
+The selection instruction executes a branch of instructions depending on the evaluation
+of a condition.
+The iteration executes a sequence of instructions a number of times until a guard
+condition becomes false.
+And the return instruction interrupts the execution of a function by returning the value
+of the corresponding variable.
+
+An NL program can be compiled into an NL iterative program by translating its
+recursive functions into iterative functions. Below we show the translation of
+the example program:
+
+    fun sum(input: l  output: r):
+    { pre:  }
+       k = 0; i = 0;
+       while (i < size(l)):
+          { inv: i belongs to [0,size(l)] and
+                 k is the sum of all elements in a prefix of l of size i }
+          k = k + l[i + 1]; i = i + 1;
+       endif
+       r = k;
+       return r;
+    { post: r is the sum of all elements in l }
+    endfun
+
+    fun fact(input: n,i,k output: r):
+    { pre: n >= 0 and 0<=i<=n and k is the factorial of i}
+       while (i < n):
+          k = k * (i+1); i = i+1;
+       endwhile
+       r = k;
+       return r;
+    { post: r is the factorial of n  }
+    endfun
+
+    fun remove(input: m,l  output: r):
+    { pre: m is an element of l }
+       i = 1;
+       r = [];
+       j = 0;
+       while (not i == j):
+       { inv: r is a prefix of l of size i - 1 and r does not contain m }
+          if (not m == l[i]):
+             r = append(r,[l[i]]);
+          else:
+             j = i;
+          endif
+          i = i + 1;
+       endwhile
+       { ass: r is a prefix of l of size j-1 and l[j] == m}
+       while (i < n or i == n):
+       { inv: r is a prefix of l of size j-1 and r[i] == l[i] for i in [j+1,i] }
+          r = append(r,[l[i]]);
+          i = i + 1;
+       endwhile
+       return r;
+       { post: r results from removing the first occurrence of m in l }
+    endfun
+
+    ls = [5,1,2,5,4,3];
+    rs = remove(2,ls);
+    fs = fact(sum(ls));
+
+
+-----------------------------------------------------------------------------------------------
+Construct a visitor Antlr/Java v4 for a compiler of NL programs.
+An NL program can be compiled into an NL iterative program by translating its
+recursive functions into iterative functions. This translation must preserve semantics.
+The construction of the visitor must be based on the grammar supplied for the NL
+language.
+----------------------------------------------------------------------------------------------
+Finally, construct a reasoning containing the main design decisions in order to
+justify that the construction problem has been solved.
+-----------------------------------------------------------------------------------------------

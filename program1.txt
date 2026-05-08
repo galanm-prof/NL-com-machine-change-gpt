@@ -1,0 +1,47 @@
+fun findLeast(input: l  output: r):
+{ pre: size of l is greater than 0 }
+   if (size(l)>1):
+      m = findLeast(rest(l));
+      if (l[1] < m):
+         r = l[1];
+      else:
+         r = m;
+      endif
+   else:
+      r = l[1];
+   endif
+   return r;
+   { post: r is the least element in l }
+endfun
+
+fun remove(input: m,l  output: r):
+{ pre: m is an element of l }
+   if (size(l)==1):
+      r = [];
+   else:
+      if (m == l[1]):
+         r = rest(l);
+      else:
+         k = remove(m,rest(l));
+         r = append([l[1]],k);
+      endif
+   endif
+   return r;
+   { post: r results from removing one occurrence of m in l }
+endfun
+
+fun ord(input: l  output: r):
+{ pre: }
+   if (size(l)==0):
+      r = [];
+   else:
+      m = findLeast(l);
+      z = remove(m,l);
+      o = ord(z);
+      r = append([m],o);
+   endif
+   return r;
+   { post: r only contains the elements of l in increasing order }
+endfun
+ls=[1,4,3,5,2];
+o=ord(ls);
